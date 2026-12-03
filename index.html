@@ -237,6 +237,8 @@
       <p class="hint" style="margin-top:0">Gera um <b>PDF</b> com o layout SerraBRAS, o mapa do trajeto e os comprovantes (4 por página). No iPhone abre a folha de compartilhar: escolha <b>Salvar em Arquivos</b>, Mail ou WhatsApp.</p>
       <button class="btn" onclick="gerarPDF()">📄 Gerar PDF (layout + mapa + comprovantes)</button>
       <button class="btn ghost" onclick="exportJSON()">💾 Salvar backup dos dados (.json)</button>
+      <button class="btn ghost" onclick="pickImport()">📥 Importar backup (.json)</button>
+      <input type="file" id="fileImport" accept=".json,application/json">
       <button class="btn danger" onclick="limparMes()">🗑️ Zerar mês (novo acerto)</button>
     </div>
   </section>
@@ -817,6 +819,37 @@ function limparMes(){
   if(!confirm('Zerar todas as despesas e iniciar um novo acerto? (o cabeçalho será mantido)'))return;
   state.expenses=[]; save(); renderQuickList();renderFullList();renderTotais();
   toast('Mês zerado — pronto para novo acerto');
+}
+
+/* ================= Importar backup ================= */
+function pickImport(){ $('fileImport').click(); }
+$('fileImport').addEventListener('change',function(){
+  var f=this.files&&this.files[0]; this.value='';
+  if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){ importarBackup(r.result); };
+  r.onerror=function(){ toast('Não consegui ler o arquivo'); };
+  r.readAsText(f);
+});
+function importarBackup(txt){
+  var data;
+  try{ data=JSON.parse(txt); }catch(e){ toast('Arquivo inválido: não é um JSON'); return; }
+  if(!data || !Array.isArray(data.expenses)){ toast('Este arquivo não é um backup do Reembolso'); return; }
+  var exps=data.expenses.filter(function(e){ return e && CATS.indexOf(e.cat)>=0 && typeof e.val==='number'; });
+  if(!confirm('Substituir os dados atuais pelo backup? ('+exps.length+' despesas)')) return;
+  state={
+    header:data.header||{},
+    expenses:exps,
+    trajeto:data.trajeto||{saida:null,cheg:null,km:null,fonte:'',geo:null}
+  };
+  save();
+  HFIELDS.forEach(function(id){ $(id).value = (state.header[id]!=null)?state.header[id]:''; });
+  $('mesTop').textContent=state.header.f_mes||'';
+  $('t_saida_in').value=(state.trajeto.saida&&state.trajeto.saida.t)||'';
+  $('t_cheg_in').value=(state.trajeto.cheg&&state.trajeto.cheg.t)||'';
+  selPhoto=null; renderPhotobox();
+  renderQuickList(); renderFullList(); renderTotais(); renderTrajetoInfo(); renderMapa();
+  toast('Backup importado ✓ ('+exps.length+' despesas)');
 }
 
 /* ================= Init ================= */
